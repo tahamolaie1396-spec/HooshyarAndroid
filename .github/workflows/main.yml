@@ -1,1 +1,15 @@
 
+name: Build Hooshyar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test workflow
+        run: echo "Hooshyar workflow started"
