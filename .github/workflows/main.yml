@@ -25,14 +25,52 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Grant execute permission
-        run: chmod +x gradlew
+      - name: Extract Android Project
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/project"
+
+          FOUND=false
+
+          for archive in "$GITHUB_WORKSPACE"/*.zip; do
+            [ -f "$archive" ] || continue
+
+            rm -rf "$RUNNER_TEMP/project"/*
+            unzip -q "$archive" -d "$RUNNER_TEMP/project"
+
+            GRADLE_FILE=$(find "$RUNNER_TEMP/project" -type f -name gradlew | head -n 1)
+
+            if [ -n "$GRADLE_FILE" ]; then
+              PROJECT_DIR=$(dirname "$GRADLE_FILE")
+              echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+              FOUND=true
+              echo "Project found in $archive"
+              break
+            fi
+          done
+
+          if [ "$FOUND" = false ]; then
+            echo "ERROR: No ZIP containing gradlew was found."
+            exit 1
+          fi
 
       - name: Build APK
-        run: ./gradlew assembleDebug
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Prepare APK
+        run: |
+          APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "APK not found"
+            exit 1
+          fi
+          cp "$APK" "$GITHUB_WORKSPACE/Hooshyar.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Hooshyar-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: Hooshyar.apk
