@@ -1,10 +1,10 @@
+
 name: Build Hooshyar APK
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -14,63 +14,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup JDK
+      - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
 
-      - name: Extract Android Project
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/project"
-
-          FOUND=false
-
-          for archive in "$GITHUB_WORKSPACE"/*.zip; do
-            [ -f "$archive" ] || continue
-
-            rm -rf "$RUNNER_TEMP/project"/*
-            unzip -q "$archive" -d "$RUNNER_TEMP/project"
-
-            GRADLE_FILE=$(find "$RUNNER_TEMP/project" -type f -name gradlew | head -n 1)
-
-            if [ -n "$GRADLE_FILE" ]; then
-              PROJECT_DIR=$(dirname "$GRADLE_FILE")
-              echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-              FOUND=true
-              echo "Project found in $archive"
-              break
-            fi
-          done
-
-          if [ "$FOUND" = false ]; then
-            echo "ERROR: No ZIP containing gradlew was found."
-            exit 1
-          fi
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
-        run: |
-          cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Prepare APK
-        run: |
-          APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' | head -n 1)
-          if [ -z "$APK" ]; then
-            echo "APK not found"
-            exit 1
-          fi
-          cp "$APK" "$GITHUB_WORKSPACE/Hooshyar.apk"
+        run: gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Hooshyar-APK
-          path: Hooshyar.apk
+          path: '**/build/outputs/apk/debug/*.apk'
